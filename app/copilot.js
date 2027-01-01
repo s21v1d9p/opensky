@@ -157,12 +157,12 @@ class Runtime {
       if (this.rest.length < next) return;
       const body = this.rest.toString("utf8", end + 4, next);
       this.rest = this.rest.subarray(next);
-      let message;
       try {
-        message = JSON.parse(body);
-      } catch {}
-      if (!message || typeof message !== "object") return this.close(stopped);
-      this.handle(message);
+        this.handle(JSON.parse(body));
+      } catch {
+        // It broke its own protocol, so nothing else it sends can be trusted.
+        return this.close(stopped);
+      }
     }
   }
   handle({ id, method, params, result, error }) {

@@ -543,6 +543,18 @@ test("a program that stops or answers with nonsense ends the request once", asyn
     (child) => child.stdout.write("Content-Length: 3\r\n\r\n{,}"),
     (child) => child.stdout.write("Content-Length: 4\r\n\r\nnull"),
     (child) => child.stdout.emit("error", Error("read")),
+    // Readable, but not what the program promised to send.
+    () => program.event(),
+    () => program.event(null),
+    () => program.event({ type: "assistant.usage" }),
+    () => {
+      const { sessionId } = program.last("session.create");
+      program.write({
+        id: 1,
+        method: "sessionFs.readdir",
+        params: { sessionId },
+      });
+    },
   ]) {
     const { client, events } = session(t, []);
     const asked = client.ask("What is this?");
