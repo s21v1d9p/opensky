@@ -2,10 +2,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const childProcess = require("node:child_process");
 const { EventEmitter } = require("node:events");
+const http = require("node:http");
 const { PassThrough } = require("node:stream");
 const { setImmediate: tick } = require("node:timers/promises");
 const { copilot: connector } = require("../app/connector");
 const { oneAtATime } = require("../app/commands");
+const { followProxy, followSystemProxy } = require("../app/proxy");
 const { kind, trouble } = require("../app/trouble");
 
 // A stand-in for GitHub's program. It speaks the same protocol over the same
@@ -637,3 +639,29 @@ test("a key is checked with the list of models, and only for the chosen one", as
     assert(program.killed);
   }
 });
+
+test(
+  "the program takes GitHub's way out, not the one of its download",
+  // Electron has it, and so does Node.js 24.
+  { skip: !http.setGlobalProxyFromEnv && "Needs a newer Node.js" },
+  async (t) => {
+    for (const name of Object.keys(process.env))
+      if (/^(?:https?|all)_proxy$/i.test(name)) delete process.env[name];
+    const before = globalThis.fetch;
+    globalThis.fetch = async () => new Response();
+    let github = "PROXY 127.0.0.1:7890";
+    followSystemProxy({
+      resolveProxy: async (url) => (/github/.test(url) ? github : "DIRECT"),
+    });
+    t.after(async () => {
+      github = "DIRECT";
+      await followProxy("copilot");
+      globalThis.fetch = before;
+    });
+    session(t);
+    await fetch("https://registry.npmjs.org/");
+    program.result = (method) => method === "models.list" && { models: [] };
+    await copilotCatalog(key);
+    assert.equal(program.options.env.HTTPS_PROXY, "http://127.0.0.1:7890");
+  },
+);

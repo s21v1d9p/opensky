@@ -11,7 +11,7 @@ const { oneAtATime, tool } = require("./commands");
 const { Refused } = require("./connections");
 const { copilot: connector } = require("./connector");
 const { copilotModels, takeProviderEnvironment } = require("./providers");
-const { proxyVariables } = require("./proxy");
+const { followProxy, proxyVariables } = require("./proxy");
 const { WhisperGateway } = require("./vercel");
 const { desktopTool } = require("./zoom");
 
@@ -518,6 +518,8 @@ class Copilot extends WhisperGateway {
 // Every model on the person's plan that can see the screen and use a tool.
 // Reading the list costs nothing and carries no voice, screen or request.
 async function copilotCatalog(key, Program = Runtime) {
+  // The program keeps the route it starts with. Its download can have used another.
+  await followProxy("copilot");
   const program = new Program();
   try {
     await program.ready;
